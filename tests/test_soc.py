@@ -21,16 +21,20 @@ def test_parse_auth_and_web():
     assert w.detail["status"] == 404 and w.detail["path"] == "/a?b=1"
 
 
+def _rules(events):
+    return [a for a in detections.detect(events) if a.rule != "volume_anomaly"]
+
+
 def test_brute_force_threshold():
-    assert detections.ssh_brute_force(_fails("9.9.9.9", 9)) == []
-    alerts = detections.ssh_brute_force(_fails("9.9.9.9", 12))
+    assert [a for a in _rules(_fails("9.9.9.9", 9)) if a.rule == "ssh_brute_force"] == []
+    alerts = [a for a in _rules(_fails("9.9.9.9", 12)) if a.rule == "ssh_brute_force"]
     assert len(alerts) == 1 and alerts[0].entity == "9.9.9.9"
 
 
 def test_brute_force_respects_window():
     slow = [Event(datetime(2026, 1, 1) + timedelta(minutes=i), "auth", "ssh_fail", "8.8.8.8", "u")
             for i in range(20)]  # one per minute -> at most 6 in any 5-minute window
-    assert detections.ssh_brute_force(slow) == []
+    assert not any(a.rule == "ssh_brute_force" for a in _rules(slow))
 
 
 def test_spraying_and_compromise():
@@ -46,7 +50,7 @@ def test_web_signatures():
                                  {"path": p, "status": 200, "ua": ua, "method": "GET"})
     ev = [mk("/?id=1 UNION SELECT 1"), mk("/f?x=../../etc/passwd"), mk("/q=<script>"),
           mk("/", "sqlmap/1.7")]
-    rules = {a.rule for a in detections.web_attacks(ev)}
+    rules = {a.rule for a in _rules(ev)}
     assert rules == {"web_sql_injection", "web_path_traversal", "web_xss", "web_scanner_ua"}
 
 

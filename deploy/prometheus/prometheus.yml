@@ -1,0 +1,6 @@
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: soc
+    static_configs:
+      - targets: ["soc:9108"]

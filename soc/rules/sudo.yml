@@ -1,0 +1,16 @@
+title: Sensitive command executed through sudo
+id: 8c1d5e36-2a9f-4b7c-8e14-7f8a9b0c1d09
+name: suspicious_sudo
+status: stable
+description: Privileged commands typical of persistence, credential access or reverse shells.
+logsource: {product: linux, service: sudo}
+detection:
+  selection_action: {action: sudo}
+  selection_cmd:
+    - command|contains: [/etc/shadow, useradd, usermod, "nc -e", "bash -i", crontab, /dev/tcp/]
+    - command|re: 'curl[^|]*\|\s*(ba)?sh'
+    - command|re: 'chmod\s+[0-7]*7[0-7]*\s+/'
+  condition: selection_action and 1 of selection_cmd*
+falsepositives: [Administrators performing legitimate maintenance]
+level: medium
+tags: [attack.privilege-escalation, attack.t1548.003]

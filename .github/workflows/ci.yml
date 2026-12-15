@@ -1,22 +1,131 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: lint + tests (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.10", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
       - run: pip install -e .[dev]
-      - run: pytest -q
+      - run: ruff check soc tests
+      - name: Sigma rule pack is valid
+        run: python -m soc rules
+      - run: pytest -q --cov --cov-report=term-missing
       - name: End-to-end demo (expects exit 2 = critical alert found)
         run: python -m soc demo -o report.md || [ $? -eq 2 ]
-      - uses: actions/upload-artifact@v4
-        if: matrix.python-version == '3.12'
+
+  detection-quality:
+    name: detection quality gate (labelled traffic)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          name: soc-report
-          path: report.md
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - run: python -m soc evaluate --seeds 10 --json eval.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Fail if detection quality regresses
+        run: |
+          python - <<'PY'
+          import json
+          r = json.load(open("eval.json"))
+          assert r["sigma"]["precision"] == 1.0, r["sigma"]
+          assert r["sigma"]["recall"] >= 0.83, r["sigma"]
+          assert r["sigma+stats"]["recall"] == 1.0, r["sigma+stats"]
+          print("quality gate passed")
+          PY
+
+  real-logs:
+    name: validation on real attack logs (Loghub OpenSSH)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .[dev]
+      - name: Every heavy attacker in the real log is flagged, no false compromise
+        run: python -m soc validate-real --json real.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: pytest -q tests/test_v2.py -k loghub
+
+  osv-live:
+    name: live OSV.dev vulnerability lookup
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Known-vulnerable pins are reported from the live database
+        run: |
+          printf 'flask==2.2.2\nrequests==2.25.0\n' > reqs.txt
+          python - <<'PY'
+          from soc.audit import audit_requirements_online
+          f = audit_requirements_online(open("reqs.txt").read())
+          for x in f:
+              print(x.severity, x.check, x.description)
+          checks = {x.check for x in f}
+          assert "deps.osv_unreachable" not in checks, "OSV.dev was not reachable"
+          assert {"deps.flask", "deps.requests"} <= checks
+          PY
+
+  stack:
+    name: Docker stack (generator -> soc -> Prometheus -> Grafana)
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - name: Alerts reach Prometheus
+        run: |
+          for i in $(seq 1 40); do
+            v=$(curl -fsS 'http://localhost:9090/api/v1/query?query=sum(soc_alerts_total{rule="ssh_brute_force"})' \
+                | jq -r '.data.result[0].value[1] // "0"')
+            echo "attempt $i: ssh_brute_force alerts = $v"
+            [ "${v%.*}" -ge 1 ] && break
+            sleep 3
+          done
+          [ "${v%.*}" -ge 1 ]
+          curl -fsS 'http://localhost:9090/api/v1/targets' | jq -e '.data.activeTargets[0].health == "up"'
+      - name: Grafana dashboard is provisioned and its datasource works
+        run: |
+          for i in $(seq 1 20); do curl -fsS localhost:3000/api/health && break; sleep 3; done
+          curl -fsS 'localhost:3000/api/search?query=Autonomous%20SOC' | jq -e '.[0].uid == "soc-overview"'
+          curl -fsS -u admin:admin -X POST localhost:3000/api/ds/query -H 'Content-Type: application/json' \
+            -d '{"queries":[{"refId":"A","datasource":{"uid":"prometheus"},"expr":"sum(soc_events_total)","instant":true}],"from":"now-5m","to":"now"}' \
+            | jq -e '.results.A.frames[0].data.values[1][0] > 0'
+      - name: Container runs as non-root and is healthy
+        run: |
+          test "$(docker compose exec -T soc id -u)" = "10001"
+          docker compose ps
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 80
+      - if: always()
+        run: docker compose down -v

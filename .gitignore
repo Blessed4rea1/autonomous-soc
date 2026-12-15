@@ -11,3 +11,7 @@ report.json
 generated/
 ci_run/
 runs/latest/
+.coverage
+alerts.jsonl
+eval.json
+real.json

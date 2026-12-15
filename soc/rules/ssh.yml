@@ -1,0 +1,101 @@
+# SSH detections for Linux auth logs (sshd). Original rules, Sigma v2 format.
+title: SSH failed login
+id: 6f1c3d84-2b7e-4c1a-9a51-7c2d1f0e8a01
+name: ssh_failed_login
+status: stable
+description: Building block - a failed SSH password or key authentication.
+logsource: {product: linux, service: sshd}
+detection:
+  selection: {action: ssh_fail}
+  condition: selection
+level: informational
+---
+title: SSH successful login
+id: 0b9e5a72-4f3d-4e8b-b1c6-2a7d9f3e5c02
+name: ssh_login_success
+status: stable
+description: Building block - an accepted SSH authentication.
+logsource: {product: linux, service: sshd}
+detection:
+  selection: {action: ssh_success}
+  condition: selection
+level: informational
+---
+title: SSH login attempt for a non-existent user
+id: 3c7a1e95-8d2f-4b6c-a0e4-5f1b8c9d7e03
+name: ssh_invalid_user
+status: stable
+description: Building block - sshd rejected an unknown account name (username enumeration / spraying).
+logsource: {product: linux, service: sshd}
+detection:
+  selection: {action: ssh_invalid_user}
+  condition: selection
+level: informational
+---
+title: SSH client reverse DNS does not match (possible break-in attempt)
+id: 9d4b2f61-7a8e-4c3d-b5f2-1e6a7c8d9f04
+name: ssh_break_in_attempt
+status: stable
+description: sshd could not confirm the client's reverse DNS mapping, which is common with spoofed or botnet sources.
+logsource: {product: linux, service: sshd}
+detection:
+  keywords:
+    - "POSSIBLE BREAK-IN ATTEMPT"
+  condition: keywords
+falsepositives: [Clients behind misconfigured DNS]
+level: low
+tags: [attack.reconnaissance, attack.t1595]
+---
+title: SSH brute force
+id: 1a8f7c3e-5b2d-4e9a-8c61-3d7f2e1b9a05
+name: ssh_brute_force
+status: stable
+description: Many failed SSH logins from one source in a short window.
+correlation:
+  type: event_count
+  rules: [ssh_failed_login]
+  group-by: [src_ip]
+  timespan: 5m
+  condition: {gte: 10}
+level: high
+tags: [attack.credential-access, attack.t1110.001]
+---
+title: SSH password spraying
+id: 5e2d9b14-6c7f-4a3e-9d81-2f4a6b7c8e06
+name: password_spraying
+status: stable
+description: One source tries many different account names (including non-existent ones).
+correlation:
+  type: value_count
+  rules: [ssh_failed_login, ssh_invalid_user]
+  group-by: [src_ip]
+  timespan: 1h
+  condition: {field: user, gte: 5}
+level: high
+tags: [attack.credential-access, attack.t1110.003]
+---
+title: Repeated SSH failures (5+)
+id: 7b3e8a25-9f1c-4d6b-a2e7-4c5d6e7f8a07
+name: ssh_failures_5
+status: stable
+description: Building block for multi-stage correlation.
+correlation:
+  type: event_count
+  rules: [ssh_failed_login]
+  group-by: [src_ip]
+  timespan: 30m
+  condition: {gte: 5}
+level: informational
+---
+title: Successful SSH login after repeated failures (likely compromise)
+id: 2f6c4d93-1e8b-4a7f-b3d5-6e7f8a9b0c08
+name: success_after_failures
+status: stable
+description: A source that failed 5+ times then logged in - treat the account as compromised.
+correlation:
+  type: temporal_ordered
+  rules: [ssh_failures_5, ssh_login_success]
+  group-by: [src_ip]
+  timespan: 30m
+level: critical
+tags: [attack.initial-access, attack.t1078, attack.t1110]

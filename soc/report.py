@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import datetime
-from typing import List, Sequence
 
 from .audit import Finding
 from .detections import SEVERITY_ORDER, Alert
@@ -18,7 +18,7 @@ def risk_score(alerts: Sequence[Alert], findings: Sequence[Finding]) -> int:
                sum(weights[f.severity] for f in findings))
 
 
-def to_markdown(events: Sequence[Event], alerts: List[Alert], findings: List[Finding]) -> str:
+def to_markdown(events: Sequence[Event], alerts: list[Alert], findings: list[Finding]) -> str:
     score = risk_score(alerts, findings)
     level = "CRITICAL" if score >= 75 else "HIGH" if score >= 40 else "MODERATE" if score >= 15 else "LOW"
     sev = Counter(a.severity for a in alerts)
@@ -64,7 +64,7 @@ def to_markdown(events: Sequence[Event], alerts: List[Alert], findings: List[Fin
     return "\n".join(lines) + "\n"
 
 
-def to_json(alerts: List[Alert], findings: List[Finding]) -> str:
+def to_json(alerts: list[Alert], findings: list[Finding]) -> str:
     return json.dumps({"risk_score": risk_score(alerts, findings),
                        "alerts": [asdict(a) for a in alerts],
                        "findings": [asdict(f) for f in findings]}, default=str, indent=2)

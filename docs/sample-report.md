@@ -1,5 +1,5 @@
 # Security Operations Report
-_Generated 2026-12-15 09:11_
+_Generated 2026-12-15 14:04_
 
 ## Executive summary
 - **Risk score:** 100/100 (CRITICAL)
@@ -17,17 +17,17 @@ _Generated 2026-12-15 09:11_
 ## Alerts
 | Severity | Rule | MITRE ATT&CK | Summary | First seen |
 |---|---|---|---|---|
-| CRITICAL | success_after_failures | T1078 Valid Accounts | deploy logged in from 203.0.113.66 after 40 failures | 2026-03-14 10:03:00 |
-| HIGH | ssh_brute_force | T1110.001 Password Guessing | 40 failed SSH logins from 203.0.113.66 within 0:05:00 | 2026-03-14 10:00:00 |
-| HIGH | password_spraying | T1110.003 Password Spraying | 203.0.113.66 tried 9 distinct accounts | 2026-03-14 10:00:00 |
-| HIGH | web_sql_injection | T1190 Exploit Public-Facing Application | 2 sql injection request(s) from 198.51.100.23 | 2026-03-14 11:00:00 |
-| HIGH | web_path_traversal | T1083 File and Directory Discovery | 2 path traversal request(s) from 198.51.100.23 | 2026-03-14 11:00:02 |
-| HIGH | web_xss | T1189 Drive-by Compromise | 2 xss request(s) from 198.51.100.23 | 2026-03-14 11:00:03 |
-| MEDIUM | suspicious_sudo | T1548.003 Sudo and Sudo Caching | deploy ran sensitive command via sudo | 2026-03-14 10:04:00 |
-| MEDIUM | web_scanner_ua | T1595 Active Scanning | 60 scanner ua request(s) from 198.51.100.23 | 2026-03-14 11:00:00 |
-| MEDIUM | directory_enumeration | T1595.003 Wordlist Scanning | 52 404s from 198.51.100.23 within 0:02:00 | 2026-03-14 11:00:08 |
-| LOW | volume_anomaly | T1498 Network Denial of Service | 203.0.113.66 produced 41 events (robust z=10.8) | 2026-03-14 10:00:00 |
-| LOW | volume_anomaly | T1498 Network Denial of Service | 198.51.100.23 produced 60 events (robust z=17.2) | 2026-03-14 11:00:00 |
+| CRITICAL | success_after_failures | T1078, T1110 | Successful SSH login after repeated failures (likely compromise): ssh_failures_5 -> ssh_login_success by 203.0.113.66 within 0:30:00 | 2026-03-14 10:03:00 |
+| HIGH | password_spraying | T1110.003 | SSH password spraying: 9 distinct user values from 203.0.113.66 within 1:00:00 | 2026-03-14 10:00:15 |
+| HIGH | ssh_brute_force | T1110.001 | SSH brute force: 40 events from 203.0.113.66 within 0:05:00 | 2026-03-14 10:00:27 |
+| HIGH | web_sql_injection | T1190 | SQL injection attempt in URL (198.51.100.23) x2 | 2026-03-14 11:00:00 |
+| HIGH | web_path_traversal | T1083 | Path traversal attempt (198.51.100.23) x2 | 2026-03-14 11:00:02 |
+| HIGH | web_xss | T1189 | Cross-site scripting attempt (198.51.100.23) x2 | 2026-03-14 11:00:03 |
+| MEDIUM | suspicious_sudo | T1548.003 | Sensitive command executed through sudo (deploy) | 2026-03-14 10:04:00 |
+| MEDIUM | web_scanner_ua | T1595 | Known vulnerability scanner user agent (198.51.100.23) x60 | 2026-03-14 11:00:00 |
+| MEDIUM | directory_enumeration | T1595.003 | Web content discovery (directory enumeration): 52 events from 198.51.100.23 within 0:02:00 | 2026-03-14 11:00:37 |
+| LOW | volume_anomaly | - | 203.0.113.66 produced 41 events (robust z=10.8) | 2026-03-14 10:00:00 |
+| LOW | volume_anomaly | - | 198.51.100.23 produced 60 events (robust z=17.2) | 2026-03-14 11:00:00 |
 
 ## Vulnerabilities & misconfigurations
 | Severity | Check | Issue | Fix |

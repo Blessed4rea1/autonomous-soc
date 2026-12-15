@@ -1,0 +1,73 @@
+# Web server (access log) detections using the Sigma webserver taxonomy (c-uri, c-useragent, sc-status).
+title: SQL injection attempt in URL
+id: 4d9e6f47-3b1a-4c8d-9f25-8a9b0c1d2e10
+name: web_sql_injection
+status: stable
+logsource: {category: webserver}
+detection:
+  selection:
+    c-uri|contains: ["union select", "union%20select", "' or '1'='1", "%27%20or", "%27", "sleep(", "information_schema"]
+  condition: selection
+level: high
+tags: [attack.initial-access, attack.t1190]
+---
+title: Path traversal attempt
+id: 6a2f8b58-4c3d-4e9a-8b36-9c0d1e2f3a11
+name: web_path_traversal
+status: stable
+logsource: {category: webserver}
+detection:
+  selection:
+    c-uri|contains: ["../", "..%2f", "%2e%2e%2f", "/etc/passwd", "/proc/self/environ"]
+  condition: selection
+level: high
+tags: [attack.discovery, attack.t1083]
+---
+title: Cross-site scripting attempt
+id: 7b3a9c69-5d4e-4fab-9c47-0d1e2f3a4b12
+name: web_xss
+status: stable
+logsource: {category: webserver}
+detection:
+  selection:
+    c-uri|contains: ["<script", "%3cscript", "javascript:", "onerror="]
+  condition: selection
+level: high
+tags: [attack.initial-access, attack.t1189]
+---
+title: Known vulnerability scanner user agent
+id: 8c4bad7a-6e5f-4abc-8d58-1e2f3a4b5c13
+name: web_scanner_ua
+status: stable
+logsource: {category: webserver}
+detection:
+  selection:
+    c-useragent|contains: [sqlmap, nikto, nmap, masscan, dirbuster, gobuster, nuclei, wpscan]
+  condition: selection
+falsepositives: [Authorised penetration tests]
+level: medium
+tags: [attack.reconnaissance, attack.t1595]
+---
+title: HTTP 404 response
+id: 9d5cbe8b-7f6a-4bcd-9e69-2f3a4b5c6d14
+name: web_404
+status: stable
+description: Building block for enumeration detection.
+logsource: {category: webserver}
+detection:
+  selection: {sc-status: 404}
+  condition: selection
+level: informational
+---
+title: Web content discovery (directory enumeration)
+id: 0e6dcf9c-8a7b-4cde-8f7a-3a4b5c6d7e15
+name: directory_enumeration
+status: stable
+correlation:
+  type: event_count
+  rules: [web_404]
+  group-by: [src_ip]
+  timespan: 2m
+  condition: {gte: 30}
+level: medium
+tags: [attack.reconnaissance, attack.t1595.003]
