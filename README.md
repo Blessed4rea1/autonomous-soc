@@ -132,4 +132,4 @@ pytest -q
 - [ ] Alert routing rules (severity → channel) and an allow-list file
 
 ## License
-MIT © Anfal Mohamoud · Loghub data © its authors, downloaded at runtime for research and not redistributed.
+MIT © Abdiqafar Mohamoud · Loghub data © its authors, downloaded at runtime for research and not redistributed.
